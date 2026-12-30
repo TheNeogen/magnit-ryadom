@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Магнит Рядом</title>
+  <meta name="description" content="Поиск товаров по ближайшим магазинам Магнита: полочные цены, адреса, цена за кг для весовых товаров.">
+  <meta name="theme-color" content="#C62828">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="app-header">
+    <div class="header-row">
+      <div class="header-title">
+        <h1>Магнит Рядом</h1>
+        <p class="sub">Поиск по ближайшим магазинам Магнита. Полочные цены и адреса.</p>
+      </div>
+      <button id="watchBtn" class="watch-btn" type="button">Список (0)</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner hidden" role="alert"></div>
+
+  <main id="mainView">
+    <section class="search-section">
+      <div class="search-row">
+        <div class="search-input-wrap">
+          <input id="searchInput" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off"
+                 spellcheck="false" placeholder="Что ищем? (например, молоко)" aria-label="Поиск товара">
+          <div id="suggestBox" class="suggest hidden" role="listbox"></div>
+        </div>
+        <button id="searchBtn" class="primary-btn" type="button">Найти</button>
+      </div>
+
+      <div class="controls-row">
+        <button id="geoBtn" class="geo-btn" type="button">📍 Рядом со мной</button>
+        <label class="select-label">Радиус
+          <select id="radiusSelect" aria-label="Радиус поиска">
+            <option value="1500">1,5 км</option>
+            <option value="3000" selected>3 км</option>
+            <option value="5000">5 км</option>
+            <option value="8000">8 км</option>
+          </select>
+        </label>
+        <label class="select-label sort-label">Сортировка
+          <select id="sortSelect" aria-label="Сортировка результатов">
+            <option value="0">По умолчанию</option>
+            <option value="1">Сначала дешёвые</option>
+            <option value="2">Сначала дорогие</option>
+            <option value="3">Название (А–Я)</option>
+            <option value="4">Сначала акции</option>
+            <option value="5">По разбросу цены</option>
+            <option value="6">Ближе всего</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="status" class="status">Введите запрос и нажмите «Найти».</div>
+    </section>
+
+    <section id="results" class="results" aria-live="polite"></section>
+  </main>
+
+  <section id="watchView" class="watch-view hidden" aria-label="Быстрый список">
+    <div class="watch-head">
+      <button id="watchBackBtn" class="back-btn" type="button">← Назад</button>
+      <h2>Быстрый список</h2>
+      <button id="watchRefreshBtn" class="refresh-btn" type="button">Обновить</button>
+    </div>
+    <p class="watch-note">Сравнивается минимальная полочная цена по ближайшим магазинам.
+      Уведомление — один раз, когда цена станет не выше желаемой.</p>
+    <div id="watchStatus" class="watch-status"></div>
+    <div id="watchEmpty" class="watch-empty">Список пуст.<br><br>Найдите товар на главном экране и нажмите «＋ В список» на его карточке.</div>
+    <div id="watchList" class="watch-list"></div>
+  </section>
+</div>
+
+<!-- Диалог желаемой цены -->
+<div id="priceOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="priceTitle">
+  <div class="modal">
+    <h3 id="priceTitle"></h3>
+    <p class="modal-msg">Уведомлю один раз, когда цена станет не выше желаемой.</p>
+    <input id="priceInput" type="text" inputmode="decimal" autocomplete="off" placeholder="например 149,99" aria-label="Желаемая цена">
+    <div id="priceError" class="modal-error hidden"></div>
+    <div class="modal-actions">
+      <button id="priceCancel" class="text-btn" type="button">Отмена</button>
+      <button id="priceSave" class="primary-btn small" type="button">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Диалог подтверждения удаления -->
+<div id="confirmOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal">
+    <h3 id="confirmTitle">Удалить из списка?</h3>
+    <p id="confirmText" class="modal-msg"></p>
+    <div class="modal-actions">
+      <button id="confirmCancel" class="text-btn" type="button">Отмена</button>
+      <button id="confirmOk" class="primary-btn small" type="button">Удалить</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
