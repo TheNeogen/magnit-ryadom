@@ -4,23 +4,31 @@
 радиус, геолокация, быстрый список с желаемой ценой и уведомлением, цена за кг
 для весовых товаров. Полный аналог Android-приложения «Магнит Рядом» (v1.6).
 
-Сайт статический (HTML/CSS/JS без сборки) и лежит на **GitHub Pages**.
-Запросы к API Магнита идут через **Cloudflare Worker** (`worker/`): браузер не
-может обращаться к `magnit.ru` напрямую из-за CORS, а Worker добавляет нужные
-заголовки и CORS-ответы.
+Сайт статический (HTML/CSS/JS без сборки) и лежит на **GitHub Pages**:
+<https://theneogen.github.io/magnit-ryadom/>.
+Запросы к API Магнита идут через прокси: браузер не может обращаться к
+`magnit.ru` напрямую из-за CORS, а прокси добавляет нужные заголовки и CORS-ответы.
+
+Прокси развёрнут как **Netlify Function** (`netlify/functions/proxy.mjs`,
+`https://magnit-ryadom.netlify.app/api`), потому что домен `*.workers.dev`
+не открывается из российских сетей. Тот же код для Cloudflare Worker лежит в
+`worker/` (на случай своего домена на Cloudflare). Полная копия сайта также
+опубликована на Netlify: <https://magnit-ryadom.netlify.app/>.
 
 ## Файлы
 
 ```
-index.html               страница
-styles.css               стили
-app.js                   вся логика (поиск, сортировки, быстрый список, цена за кг)
-config.js                адрес Worker (apiBase)
-manifest.webmanifest     PWA-манифест
+index.html                      страница
+styles.css                      стили
+app.js                          вся логика (поиск, сортировки, быстрый список, цена за кг)
+config.js                       адрес прокси (apiBase)
+manifest.webmanifest            PWA-манифест
 icon-192.png, icon-512.png
-worker/src/index.js      Cloudflare Worker (прокси /webgate/*)
-worker/wrangler.toml     конфиг Worker
-local-server.mjs         локальный сервер для разработки (статика + прокси)
+netlify.toml                    конфиг Netlify
+netlify/functions/proxy.mjs     прокси для Netlify Functions (/api/*)
+worker/src/index.js             тот же прокси для Cloudflare Worker (альтернатива)
+worker/wrangler.toml            конфиг Worker
+local-server.mjs                локальный сервер для разработки (статика + прокси)
 ```
 
 ## Локальный запуск
@@ -30,30 +38,41 @@ node local-server.mjs
 # открыть http://localhost:8787
 ```
 
-В `config.js` при локальном запуске `apiBase: ''` — запросы идут на тот же
-`localhost:8787`, который проксирует `/webgate/*` на `magnit.ru`.
+Для локального запуска в `config.js` можно поставить `apiBase: ''` — запросы
+пойдут на тот же `localhost:8787`, который проксирует `/webgate/*` на `magnit.ru`.
+Перед коммитом верните адрес Netlify: `https://magnit-ryadom.netlify.app/api`.
 
-## Деплой
+## Деплой (как сделано сейчас)
 
-1. **Cloudflare Worker**
+1. **GitHub Pages** — репозиторий `TheNeogen/magnit-ryadom`, ветка `main`,
+   Settings → Pages → Deploy from a branch → `main` / `/ (root)`.
+   URL: <https://theneogen.github.io/magnit-ryadom/>.
+
+2. **Netlify Function (API-прокси)**:
 
    ```powershell
-   cd worker
-   npx wrangler login
-   npx wrangler deploy
+   npx netlify-cli login
+   npx netlify-cli deploy --prod --dir .
    ```
 
-   Wrangler выведет адрес вида `https://magnit-proxy.<subdomain>.workers.dev`.
+   Netlify Function доступна по `https://magnit-ryadom.netlify.app/api/webgate/...`.
 
-2. **config.js** — прописать этот адрес:
+3. **config.js** — `apiBase: 'https://magnit-ryadom.netlify.app/api'`.
 
-   ```js
-   window.MAGNIT_CONFIG = { apiBase: 'https://magnit-proxy.<subdomain>.workers.dev' };
-   ```
+### Вариант с Cloudflare Worker
 
-3. **GitHub Pages** — залить репозиторий на GitHub и включить Pages:
-   Settings → Pages → Source: Deploy from a branch → `main` / `/ (root)`.
-   Сайт будет доступен по адресу `https://<username>.github.io/<repo>/`.
+Код в `worker/` готов, но `*.workers.dev` в РФ блокируется (TLS handshake
+failure). Если подключить к Worker свой домен на Cloudflare и он будет
+доступен, можно поставить в `config.js` его адрес:
+
+```powershell
+cd worker
+npx wrangler deploy
+```
+
+**Важно:** после создания нового сайта Netlify включил SSO-защиту
+(`sso_login: true`) — сайт отдавал 401. Лечится отключением:
+`netlify api updateSite --data '{"site_id":"<id>","body":{"sso_login":false}}'`.
 
 ## Что умеет
 

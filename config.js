@@ -1,7 +1,8 @@
-// Адрес Cloudflare Worker с прокси к API Магнита.
-// На GitHub Pages укажите здесь URL воркера (без слэша в конце), например:
-//   window.MAGNIT_CONFIG = { apiBase: 'https://magnit-proxy.example.workers.dev' };
-// Пустая строка — локальная разработка (тот же origin, local-server.mjs).
+// Адрес прокси к API Магнита.
+// Основной вариант — Netlify Function (домен *.netlify.app доступен из РФ,
+// в отличие от *.workers.dev, который блокируется провайдерами).
+// Путь /api/* обслуживает netlify/functions/proxy.mjs.
+// Для локальной разработки (node local-server.mjs) можно поставить пустую строку ''.
 window.MAGNIT_CONFIG = {
-  apiBase: '',
+  apiBase: 'https://magnit-ryadom.netlify.app/api',
 };
