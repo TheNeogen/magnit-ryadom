@@ -260,19 +260,32 @@
 
   function apiFetch(path, opts) {
     opts = opts || {};
-    var headers = { 'X-Device-Id': state.deviceId };
+    // Без лишних заголовков GET-запросы становятся «простыми» и не требуют CORS-preflight.
+    var headers = {};
     var init = { method: opts.method || 'GET', headers: headers, cache: 'no-store' };
     if (opts.body !== undefined && opts.body !== null) {
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(opts.body);
     }
+    // Ограничение времени: если прокси/сеть тормозит, запрос не должен «висеть» вечно.
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = null;
+    if (ctrl) {
+      init.signal = ctrl.signal;
+      timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, opts.timeoutMs || 12000);
+    }
+    function done() { if (timer) { clearTimeout(timer); timer = null; } }
     return fetch(API_BASE + path, init).then(function (r) {
       if (!r.ok) {
         return r.text().then(function (t) {
+          done();
           throw new Error('HTTP ' + r.status + (t ? ' ' + t.slice(0, 120) : ''));
         });
       }
-      return r.json();
+      return r.json().then(function (data) { done(); return data; }, function (e) { done(); throw e; });
+    }, function (err) {
+      done();
+      throw err;
     });
   }
 
@@ -360,24 +373,30 @@
     }).catch(function () {});
   }
 
+  var storesCache = { key: '', ts: 0, list: null };
+
   function storesNear(lat, lon, radiusM) {
+    var key = lat.toFixed(4) + ',' + lon.toFixed(4) + ',' + radiusM;
+    var now = Date.now();
+    if (storesCache.key === key && storesCache.list && now - storesCache.ts < 10 * 60 * 1000) {
+      return Promise.resolve(storesCache.list);
+    }
     var map = new Map();
-    var chain = addShops(map, lat, lon);
+    var tasks = [addShops(map, lat, lon)];
     var ringM = Math.max(1200, Math.min(radiusM * 0.6, 2400));
     for (var i = 0; i < 8; i++) {
-      (function (i) {
-        chain = chain.then(function () {
-          var ang = i * 45 * Math.PI / 180;
-          var dlat = ringM * Math.cos(ang) / 111000;
-          var dlon = ringM * Math.sin(ang) / (111000 * Math.cos(lat * Math.PI / 180));
-          return addShops(map, lat + dlat, lon + dlon);
-        });
-      })(i);
+      var ang = i * 45 * Math.PI / 180;
+      var dlat = ringM * Math.cos(ang) / 111000;
+      var dlon = ringM * Math.sin(ang) / (111000 * Math.cos(lat * Math.PI / 180));
+      tasks.push(addShops(map, lat + dlat, lon + dlon));
     }
-    return chain.then(function () {
+    return Promise.all(tasks).then(function () {
       var list = Array.from(map.values());
       list.forEach(function (s) { s.dist = haversine(lat, lon, s.lat, s.lon); });
       list.sort(function (a, b) { return a.dist - b.dist; });
+      if (list.length) {
+        storesCache = { key: key, ts: Date.now(), list: list };
+      }
       return list;
     });
   }
@@ -524,21 +543,18 @@
         });
       }
 
-      var chain = Promise.resolve();
-      stores.forEach(function (s) {
-        chain = chain.then(function () {
-          return searchStore(s.code, term).then(function (items) {
-            processItems(s, items);
-            checked++;
-          }).catch(function () {
-            errors++;
-          }).then(function () {
-            return sleep(200);
-          });
+      // Опрашиваем магазины параллельно (раньше было последовательно + пауза 200 мс,
+      // из-за чего поиск через прокси занимал 10-15 секунд).
+      var tasks = stores.map(function (s) {
+        return searchStore(s.code, term).then(function (items) {
+          processItems(s, items);
+          checked++;
+        }).catch(function () {
+          errors++;
         });
       });
 
-      return chain.then(function () {
+      return Promise.all(tasks).then(function () {
         var products = [];
         byId.forEach(function (p) {
           if (!p.offers.length) return;
@@ -996,20 +1012,14 @@
         chain = chain.then(function () {
           var minKop = 0;
           var minAddr = '';
-          var inner = Promise.resolve();
-          stores.forEach(function (s) {
-            inner = inner.then(function () {
-              return itemPriceAt(s.code, w.id).then(function (price) {
-                if (price > 0 && (minKop === 0 || price < minKop)) {
-                  minKop = price;
-                  minAddr = s.address;
-                }
-              }).catch(function () {}).then(function () {
-                return sleep(70);
-              });
-            });
-          });
-          return inner.then(function () {
+          return Promise.all(stores.map(function (s) {
+            return itemPriceAt(s.code, w.id).then(function (price) {
+              if (price > 0 && (minKop === 0 || price < minKop)) {
+                minKop = price;
+                minAddr = s.address;
+              }
+            }).catch(function () {});
+          })).then(function () {
             var now = Date.now();
             w.updatedAt = now;
             w.lastKop = minKop;
